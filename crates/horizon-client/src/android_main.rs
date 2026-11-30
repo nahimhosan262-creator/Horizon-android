@@ -48,7 +48,6 @@ mod native_ime;
 #[path = "android/discord_presence.rs"]
 mod android_discord_presence;
 #[path = "android/oauth.rs"]
-mod oauth;
 #[path = "android/performance.rs"]
 mod performance;
 #[path = "android/platform.rs"]

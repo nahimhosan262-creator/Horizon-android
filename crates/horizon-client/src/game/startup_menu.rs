@@ -709,14 +709,6 @@ impl Loading {
                     #[cfg(target_os = "android")]
                     self.menu.click_sound(self.settings.volumes);
                 }
-                #[cfg(target_os = "android")]
-                Event::ConnectDiscord => {
-                    if let Err(e) = crate::oauth::start() {
-                        log::error!("Discord OAuth: {e}");
-                    }
-                }
-                #[cfg(not(target_os = "android"))]
-                Event::ConnectDiscord => {}
                 Event::CopyAgentDetails | Event::Volume(..) => {}
             }
         }

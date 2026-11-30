@@ -1519,7 +1519,6 @@ enum Act {
     Done,
     Cycle(Opt),
     Extra(crate::extras::Item),
-    ConnectDiscord,
     Key(&'static str),
     ResetKey(&'static str),
     ResetKeys,
@@ -1643,7 +1642,6 @@ fn matches_focus(id: &FocusId, i: usize, wd: &Widget) -> bool {
 pub enum Event {
     /// An accepted button press or the release of a slider.
     ButtonClick,
-    ConnectDiscord,
     /// Close the options screens (back to the pause menu or title).
     Close,
     /// Settings changed: apply and save them.
@@ -2618,10 +2616,6 @@ impl OptionsUi {
                         } else {
                             open("horizon.pages.open.agent", Page::Agent)
                         }),
-                    ),
-                    Row::Buttons(
-                        button(0.0, 0.0, 150.0, Text::literal("Connect Discord"), Act::ConnectDiscord),
-                        None,
                     ),
                 ]
                 .into_iter()
@@ -4299,10 +4293,6 @@ impl OptionsUi {
                         Act::Done => events.extend(self.back(s)),
                         Act::Cycle(opt) => {
                             events.extend(self.cycle_option(s, opt, right, framebuffer));
-                        }
-                        Act::ConnectDiscord => {
-                            events.push(Event::ButtonClick);
-                            events.push(Event::ConnectDiscord);
                         }
                         Act::Extra(item) => {
                             if let Some(name) = item.key_name() {
