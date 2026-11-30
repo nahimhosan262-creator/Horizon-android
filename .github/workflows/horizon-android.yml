@@ -64,15 +64,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libasound2-dev libudev-dev
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
         with:
           targets: aarch64-linux-android
 
       - name: Verify Android Rust target
         run: |
-          rustup target add aarch64-linux-android --toolchain stable
-          rustup target list --installed
-          rustc --print target-libdir --target aarch64-linux-android
+          rustup target add aarch64-linux-android --toolchain 1.95.0
+          rustup target list --toolchain 1.95.0 --installed
+          rustc +1.95.0 --print target-libdir --target aarch64-linux-android
 
       - name: Download pinned Minecraft manifest
         run: |
