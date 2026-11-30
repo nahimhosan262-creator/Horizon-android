@@ -89,6 +89,16 @@ def download_game(version, directory):
         files.append((f'https://resources.download.minecraft.net/{name}', directory / 'assets/objects' / name, checksum))
     print(f'Downloading Minecraft {version}: {len(files)} verified files', flush=True)
     parallel_download(files)
+
+    lwjgl = directory / 'libraries/org/lwjgl/lwjgl-freetype/3.4.3/lwjgl-freetype-3.4.3.jar'
+    artifact = next(
+        lib['downloads']['artifact']
+        for lib in manifest['libraries']
+        if lib.get('name') == 'org.lwjgl:lwjgl-freetype:3.4.3'
+    )
+    lab.download(artifact['url'], lwjgl, artifact['sha1'])
+    print(f'Verified LWJGL freetype: {lwjgl.exists()}', flush=True)
+
     return manifest, versions / f'{version}-server.jar'
 
 
