@@ -18,7 +18,7 @@ public final class HorizonActivity extends android.app.NativeActivity {
     @Override
     protected void onCreate(android.os.Bundle state) {
         super.onCreate(state);
-        com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(this);
+        // Discord SDK init disabled for crash test
         handleDiscordIntent(getIntent());
     }
 
