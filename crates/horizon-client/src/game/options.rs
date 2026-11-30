@@ -318,6 +318,14 @@ impl Game<'_> {
                     self.pad.touch.open_editor();
                     self.dragging = false;
                 }
+                #[cfg(target_os = "android")]
+                Event::ConnectDiscord => {
+                    if let Err(e) = crate::oauth::start() {
+                        log::error!("Discord OAuth: {e}");
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
+                Event::ConnectDiscord => {}
                 Event::ButtonClick => self.audio.play_button_click(),
                 Event::Changed => {
                     #[cfg(target_os = "android")]

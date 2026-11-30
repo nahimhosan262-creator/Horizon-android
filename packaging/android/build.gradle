@@ -44,3 +44,8 @@ android {
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += '**/*.so' } }
 }
 layout.buildDirectory = file('../../.local/android/gradle-build')
+
+
+dependencies {
+    implementation files('libs/discord-sdk.aar')
+}

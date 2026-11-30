@@ -80,3 +80,6 @@ mods = ["horizon-client/mods", "horizon-mods/runtime"]
 
 [lints]
 workspace = true
+
+[build-dependencies]
+cc = "1"
