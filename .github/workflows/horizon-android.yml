@@ -68,6 +68,12 @@ jobs:
         with:
           targets: aarch64-linux-android
 
+      - name: Verify Android Rust target
+        run: |
+          rustup target add aarch64-linux-android --toolchain stable
+          rustup target list --installed
+          rustc --print target-libdir --target aarch64-linux-android
+
       - name: Download pinned Minecraft manifest
         run: |
           mkdir -p .local/minecraft/26.3
