@@ -126,7 +126,7 @@ pub(crate) const PUBLIC_BUILD: bool = match option_env!("HORIZON_ANDROID_PUBLIC"
 #[unsafe(no_mangle)]
 fn android_on_create(state: &winit::platform::android::activity::OnCreateState<'_>) {
     init_logging();
-    android_discord_presence::start();
+    // android_discord_presence::start();
     horizon_protocol::install_system_srv_lookup(android_dns::query_srv);
     if let Err(error) =
         unsafe { native_ime::initialize(state.vm_as_ptr().cast(), state.activity_as_ptr().cast()) }
