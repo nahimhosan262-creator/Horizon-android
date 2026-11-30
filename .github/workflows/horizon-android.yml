@@ -68,6 +68,13 @@ jobs:
         with:
           targets: aarch64-linux-android
 
+      - name: Download pinned Minecraft manifest
+        run: |
+          mkdir -p .local/minecraft/26.3
+          curl -fL --retry 3 \
+            https://piston-meta.mojang.com/v1/packages/11f1aefe473eefba0af62e3286c33b692807b2eb/26.3.json \
+            -o .local/minecraft/26.3/manifest.json
+
       - name: Prepare Minecraft data
         run: python3 tools/android_prepare.py --java-home "$JAVA_HOME_25_X64"
 
