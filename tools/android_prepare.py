@@ -71,7 +71,13 @@ def download_game(version, directory):
         if artifact['sha1'] != pins[f'{side}_sha1']:
             raise ValueError(f'{side} jar differs from the engine pin')
         files.append((artifact['url'], versions / f'{version}{"-server" if side == "server" else ""}.jar', artifact['sha1']))
-    for artifact in lab.client_library_artifacts(manifest):
+    artifacts = {a['path']: a for a in lab.client_library_artifacts(manifest)}
+    for library in manifest['libraries']:
+        coordinates = library.get('name', '').split(':')
+        artifact = library.get('downloads', {}).get('artifact')
+        if len(coordinates) == 3 and coordinates[0] == 'org.lwjgl' and artifact:
+            artifacts[artifact['path']] = artifact
+    for artifact in artifacts.values():
         files.append((artifact['url'], relative(directory / 'libraries', artifact['path']), artifact['sha1']))
     index = manifest['assetIndex']
     index_path = relative(directory / 'assets/indexes', f"{index['id']}.json")
