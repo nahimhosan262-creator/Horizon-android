@@ -56,15 +56,14 @@ def download_game(version, directory):
     pins = json.loads((ROOT / 'research-lock.json').read_text())['minecraft']
     if version != pins['version']:
         raise ValueError(f"This engine implements {pins['version']}; {version} is unsupported")
-    entry = next((v for v in fetch_json(MANIFEST)['versions'] if v['id'] == version), None)
-    if entry is None:
-        raise ValueError(f"Mojang does not list Minecraft {version}")
-    # Mojang metadata may be republished: lab.download checks the catalog SHA-1,
-    # and client/server jar hashes are checked against the engine pins below.
     versions = directory / 'versions' / version
-    manifest_path = versions / f'{version}.json'
-    lab.download(entry['url'], manifest_path, entry['sha1'])
+    manifest_path = ROOT / '.local/minecraft' / version / 'manifest.json'
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Pinned Minecraft manifest missing: {manifest_path}")
     manifest = json.loads(manifest_path.read_text())
+    manifest_path = versions / f'{version}.json'
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest))
     files = []
     for side in ['client', 'server']:
         artifact = manifest['downloads'][side]
@@ -94,7 +93,8 @@ def download_game(version, directory):
     artifact = next(
         lib['downloads']['artifact']
         for lib in manifest['libraries']
-        if lib.get('name') == 'org.lwjgl:lwjgl-freetype:3.4.3'
+        if lib.get('downloads', {}).get('artifact', {}).get('path')
+        == 'org/lwjgl/lwjgl-freetype/3.4.3/lwjgl-freetype-3.4.3.jar'
     )
     lab.download(artifact['url'], lwjgl, artifact['sha1'])
     print(f'Verified LWJGL freetype: {lwjgl.exists()}', flush=True)
