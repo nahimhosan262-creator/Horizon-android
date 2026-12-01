@@ -146,4 +146,3 @@ jobs:
       - name: Remove signing key
         if: always()
         run: rm -f .local/android/debug.keystore
-# Trigger original APK build
