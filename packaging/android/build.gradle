@@ -44,3 +44,7 @@ android {
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += '**/*.so' } }
 }
 layout.buildDirectory = file('../../.local/android/gradle-build')
+
+dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
+}
