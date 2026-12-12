@@ -11,7 +11,6 @@ const APP_ID: u64 = 1575461003578052648;
 
 unsafe extern "C" {
     fn horizon_discord_init(app_id: u64);
-    fn horizon_discord_update();
     fn horizon_discord_callbacks();
     fn horizon_discord_clear();
 }
@@ -30,7 +29,6 @@ pub fn start() {
     *slot = Some(thread::spawn(|| {
         unsafe {
             horizon_discord_init(APP_ID);
-            horizon_discord_update();
         }
 
         while !STOP.load(Ordering::SeqCst) {

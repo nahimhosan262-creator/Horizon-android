@@ -29,6 +29,8 @@ mod device_preferences;
 mod device_runtime;
 #[path = "android/diagnostics.rs"]
 mod diagnostics;
+#[path = "android/discord_presence.rs"]
+mod android_discord_presence;
 #[path = "android/display.rs"]
 mod display;
 #[path = "android/document_bridge.rs"]
@@ -260,6 +262,7 @@ fn android_main(app: AndroidApp) {
             log::error!("Cannot unpack engine data: {error}");
         }
     }
+    android_discord_presence::start();
     let mut launcher = launcher::Launcher::new(home.clone());
     let result = android_event_loop()
         .map_err(|e| -> Box<dyn std::error::Error> { e.into() })
@@ -273,6 +276,7 @@ fn android_main(app: AndroidApp) {
     // Winit permits one EventLoop per process. NativeActivity otherwise keeps
     // this process cached after Quit, making the next launch fail. run_app's
     // exiting callback has completed the world save before we get here.
+    android_discord_presence::stop();
     drop(launcher);
     diagnostics::finish();
     platform::finish();
