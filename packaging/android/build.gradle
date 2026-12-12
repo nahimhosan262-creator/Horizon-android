@@ -46,5 +46,6 @@ android {
 layout.buildDirectory = file('../../.local/android/gradle-build')
 
 dependencies {
+    implementation files('libs/discord-sdk.aar')
     implementation 'androidx.browser:browser:1.8.0'
 }
