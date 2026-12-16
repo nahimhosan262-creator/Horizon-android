@@ -158,6 +158,66 @@ fn query(env: &mut JNIEnv<'_>, activity: &JObject<'_>, dir: &Path) -> jni::error
     report["exits"] = rows.into();
     Ok(report)
 }
+
+fn write_crash_report(dir: &Path) {
+    let session = std::fs::read(dir.join("previous-session.json")).ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+    let exits = std::fs::read(dir.join("android-exits.json")).ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+
+    let unclean = session.as_ref()
+        .is_some_and(|v| v["clean_exit"] != true);
+    let previous_start = session.as_ref()
+        .and_then(|v| v["start_ms"].as_u64());
+
+    let relevant_exit = exits.as_ref()
+        .and_then(|v| v["exits"].as_array())
+        .and_then(|rows| rows.iter().max_by_key(|row| {
+            row["timestamp_ms"].as_u64().unwrap_or(0)
+        }))
+        .is_some_and(|row| {
+            let recent = previous_start.map_or(true, |start| {
+                row["timestamp_ms"].as_u64().is_some_and(|stamp| stamp >= start)
+            });
+            recent && matches!(row["reason_name"].as_str(),
+                Some("low_memory" | "java_crash" | "native_crash" | "anr"))
+        });
+
+    if !unclean && !relevant_exit {
+        return;
+    }
+
+    let mut report = String::from(
+        "HORIZON ANDROID CRASH REPORT\n\
+         ============================\n\
+         This report contains diagnostic clues, not a confirmed root cause.\n\n"
+    );
+
+    for (title, name) in [
+        ("PREVIOUS SESSION", "previous-session.json"),
+        ("ANDROID EXIT HISTORY", "android-exits.json"),
+        ("PREVIOUS ANDROID ERROR", "previous-error.txt"),
+        ("LAST RUST PANIC", "last-rust-panic.txt"),
+        ("PREVIOUS GAME LOG", "previous-run.log"),
+        ("PREVIOUS DIAGNOSTIC LOG", "previous-diagnostic.log"),
+    ] {
+        report.push_str(&format!("\n--- {title} ---\n"));
+        match crate::diagnostics::tail(&dir.join(name), 24 * 1024) {
+            Ok(data) => {
+                let content = String::from_utf8_lossy(&data);
+                report.push_str(&crate::diagnostics::redact(&content));
+                report.push('\n');
+            }
+            Err(_) => report.push_str("(not available)\n"),
+        }
+    }
+
+    let temp = dir.join("crash-report.txt.partial");
+    if std::fs::write(&temp, report).is_ok() {
+        let _ = std::fs::rename(temp, dir.join("crash-report.txt"));
+    }
+}
+
 pub fn collect(home: &Path) {
     let dir = home.join("performance");
     if std::fs::create_dir_all(&dir).is_err() {
@@ -192,6 +252,7 @@ pub fn collect(home: &Path) {
             dir.join("android-exits.json"),
             b"{\"schema\":2,\"collection_status\":\"jni_context_unavailable\"}",
         );
+        write_crash_report(&dir);
         return;
     };
     let _ = std::fs::write(dir.join("android-exits.json"), json!({"schema":2,"collection_status":"pending","collected_at_ms":crate::diagnostics::timestamp()}).to_string());
@@ -200,6 +261,7 @@ pub fn collect(home: &Path) {
         let result = vm.attach_current_thread().and_then(|mut env| env.with_local_frame(32,|env|query(env,activity.as_obj(),&dir)));
         let report = result.unwrap_or_else(|e|json!({"schema":2,"collection_status":"failed","error":e.to_string(),"exits":[]}));
         if let Ok(bytes)=serde_json::to_vec_pretty(&report) { let _=std::fs::write(dir.join("android-exits.json"),bytes); }
+        write_crash_report(&dir);
         if let Ok(entries)=std::fs::read_dir(&dir) {
             let mut files:Vec<_>=entries.flatten().filter(|e|e.file_name().to_string_lossy().starts_with("exit-")&&e.path().extension().is_some_and(|s|s=="trace")).collect();
             files.sort_by_key(|e|e.file_name());let excess=files.len().saturating_sub(8);
@@ -212,6 +274,7 @@ pub fn collect(home: &Path) {
             json!({"schema":2,"collection_status":"worker_failed","error":error.to_string()})
                 .to_string(),
         );
+        write_crash_report(&output);
     }
 }
 pub fn install(home: &Path) {
