@@ -19,6 +19,8 @@ mod account;
 #[allow(dead_code)]
 #[path = "../../../launcher/src/browser.rs"]
 mod browser;
+#[path = "android/discord_presence.rs"]
+mod android_discord_presence;
 #[path = "android/dns.rs"]
 mod android_dns;
 #[path = "android/catalog.rs"]
@@ -45,8 +47,6 @@ mod exit_reports;
 mod gallery;
 #[path = "android/native_ime.rs"]
 mod native_ime;
-#[path = "android/discord_presence.rs"]
-mod android_discord_presence;
 #[path = "android/performance.rs"]
 mod performance;
 #[path = "android/platform.rs"]
@@ -126,7 +126,6 @@ pub(crate) const PUBLIC_BUILD: bool = match option_env!("HORIZON_ANDROID_PUBLIC"
 #[unsafe(no_mangle)]
 fn android_on_create(state: &winit::platform::android::activity::OnCreateState<'_>) {
     init_logging();
-    // android_discord_presence::start();
     horizon_protocol::install_system_srv_lookup(android_dns::query_srv);
     if let Err(error) =
         unsafe { native_ime::initialize(state.vm_as_ptr().cast(), state.activity_as_ptr().cast()) }
@@ -277,7 +276,6 @@ fn android_main(app: AndroidApp) {
     // this process cached after Quit, making the next launch fail. run_app's
     // exiting callback has completed the world save before we get here.
     drop(launcher);
-    android_discord_presence::stop();
     diagnostics::finish();
     platform::finish();
     APP.with(|slot| *slot.borrow_mut() = None);

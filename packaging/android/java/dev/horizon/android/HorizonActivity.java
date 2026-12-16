@@ -3,31 +3,40 @@ package dev.horizon.android;
 public final class HorizonActivity extends android.app.NativeActivity {
     static { System.loadLibrary("horizon_android"); }
 
-    private native void nativeDocumentResult(int request, int result, String uri);
-    private native void nativeDiscordOAuthCallback(String uri);
+    public static void initializeDiscordActivity(android.app.Activity activity) {
+        Runnable initialize = () ->
+                com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(activity);
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            initialize.run();
+            return;
+        }
 
-    private void handleDiscordIntent(android.content.Intent intent) {
-        if (intent == null || intent.getData() == null) return;
-
-        String uri = intent.getData().toString();
-        if (uri.startsWith("discord-1575461003578052648:/authorize/callback")) {
-            nativeDiscordOAuthCallback(uri);
+        java.util.concurrent.CountDownLatch completed = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<RuntimeException> failure =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        activity.runOnUiThread(() -> {
+            try {
+                initialize.run();
+            } catch (RuntimeException error) {
+                failure.set(error);
+            } finally {
+                completed.countDown();
+            }
+        });
+        try {
+            if (!completed.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out initializing Discord activity");
+            }
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted initializing Discord activity", error);
+        }
+        if (failure.get() != null) {
+            throw failure.get();
         }
     }
 
-    @Override
-    protected void onCreate(android.os.Bundle state) {
-        super.onCreate(state);
-        // Discord SDK init disabled for crash test
-        handleDiscordIntent(getIntent());
-    }
-
-    @Override
-    protected void onNewIntent(android.content.Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleDiscordIntent(intent);
-    }
+    private native void nativeDocumentResult(int request, int result, String uri);
 
     @Override
     protected void onActivityResult(int request, int result, android.content.Intent data) {

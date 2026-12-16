@@ -20375,6 +20375,9 @@ fn run_event_loop<'a>(mut game: Game<'a>, resources: &'a Arc<Resources>) -> Resu
     leave_fullscreen_after(&result, &mut game.settings);
     result?;
 
+    #[cfg(target_os = "android")]
+    crate::android_discord_presence::stop();
+    #[cfg(not(target_os = "android"))]
     horizon_client::discord_presence::stop();
     write_report(&game)?;
     if let Some(e) = game.error.take() {
@@ -21210,6 +21213,9 @@ fn run_loading(
     }
     result?;
 
+    #[cfg(target_os = "android")]
+    crate::android_discord_presence::stop();
+    #[cfg(not(target_os = "android"))]
     horizon_client::discord_presence::stop();
     match app {
         App::Ready(mut session) => session.with_game(|split| -> Result<()> {
@@ -21291,6 +21297,7 @@ pub fn run() -> Result<()> {
         narrator::start(&early_settings);
     }
     // "Playing Horizon" on Discord: never for a server; an automated run only talks to a test's fake Discord.
+    #[cfg(not(target_os = "android"))]
     if options.dedicated.is_none() {
         let automated = options.benchmark.is_some()
             || options.offscreen
