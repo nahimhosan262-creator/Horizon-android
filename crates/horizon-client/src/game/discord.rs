@@ -1,6 +1,6 @@
 //! What the player is doing, for Discord Rich Presence (`horizon_client::discord_presence`).
 use super::*;
-use horizon_client::discord_presence::{self as presence, Dimension, Play, Status};
+use horizon_client::discord_presence::{Dimension, Play, Status};
 
 impl Game<'_> {
     /// Each frame: only a change reaches the presence thread.
@@ -9,7 +9,11 @@ impl Game<'_> {
         if self.options.split_guest {
             return;
         }
-        presence::set(self.discord_status());
+        let status = self.discord_status();
+        #[cfg(target_os = "android")]
+        crate::android_discord_presence::set(status);
+        #[cfg(not(target_os = "android"))]
+        horizon_client::discord_presence::set(status);
     }
     fn discord_status(&self) -> Status {
         if !self.settings.extras.discord_presence {

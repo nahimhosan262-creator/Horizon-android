@@ -149,6 +149,8 @@ def main():
     environment['JAVA_HOME'] = str(args.java_home)
     target_dir = Path(environment.get('CARGO_TARGET_DIR', ROOT / 'target')).resolve()
     environment['CARGO_TARGET_DIR'] = str(target_dir)
+    profile_dir = target_dir / target / ('debug' if args.profile == 'dev' else args.profile)
+    environment['HORIZON_ANDROID_DISCORD_OUTPUT'] = str(profile_dir / 'libhorizon_android_discord.so')
     triple = target.replace('-', '_')
     clang = ndk / 'bin' / (compiler_target + str(min_sdk) + '-clang' + ('.cmd' if os.name == 'nt' else ''))
     environment[f'CC_{triple}'] = str(clang)
@@ -156,6 +158,14 @@ def main():
     environment[f'AR_{triple}'] = str(ndk / 'bin' / ('llvm-ar' + suffix))
     environment[f'CARGO_TARGET_{triple.upper()}_LINKER'] = str(clang)
     environment['CARGO_PROFILE_DEV_DEBUG'] = '0'
+    discord_aar = ROOT / 'packaging/android/libs/discord-sdk.aar'
+    discord_sdk = ROOT / '.local/android/discord-sdk' / args.abi
+    discord_sdk.mkdir(parents=True, exist_ok=True)
+    discord_library = discord_sdk / 'libdiscord_partner_sdk.so'
+    with zipfile.ZipFile(discord_aar) as archive:
+        discord_library.write_bytes(
+            archive.read(f'jni/{args.abi}/libdiscord_partner_sdk.so'))
+    environment['HORIZON_DISCORD_SDK_LIB'] = str(discord_library)
     environment['HORIZON_ANDROID_PUBLIC'] = '1' if args.public else '0'
     try:
         environment['HORIZON_ANDROID_BUILD_COMMIT'] = subprocess.check_output(
@@ -200,6 +210,12 @@ def main():
             save_crash_symbols(library, staging / name, args.abi,
                                ndk / 'bin' / ('llvm-objcopy' + suffix),
                                environment.get('HORIZON_ANDROID_BUILD_COMMIT', 'unknown'))
+    discord_plugin = profile_dir / 'libhorizon_android_discord.so'
+    if not discord_plugin.is_file():
+        raise FileNotFoundError(discord_plugin)
+    shutil.copyfile(discord_plugin, staging / discord_plugin.name)
+    run([ndk / 'bin' / ('llvm-strip' + suffix), '--strip-unneeded',
+         staging / discord_plugin.name])
     assets = ROOT / '.local/android/gradle-assets'
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'LICENSE', assets / 'LICENSE.txt')

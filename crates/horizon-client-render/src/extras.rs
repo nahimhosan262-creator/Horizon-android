@@ -112,7 +112,7 @@ pub struct Extras {
     /// Agents may control the game the player starts: it opens its control socket for
     /// horizon-ctl and MCP clients (off by default; an agent's own launch always opens it).
     pub agent_control: bool,
-    /// "Playing Horizon" on the player's Discord profile (`discord_presence`; on by default).
+    /// "Playing Horizon" on the player's Discord profile (`discord_presence`; Android opt-in).
     pub discord_presence: bool,
 }
 impl Default for Extras {
@@ -146,7 +146,7 @@ impl Default for Extras {
             sort_key: "key.keyboard.unknown".into(),
             no_ai: false,
             agent_control: false,
-            discord_presence: true,
+            discord_presence: !cfg!(target_os = "android"),
         }
     }
 }
@@ -470,7 +470,7 @@ impl Item {
                 "Hides and turns off every AI feature: agent control, horizon-ctl and the MCP servers. The launcher's switch too."
             }
             Item::DiscordPresence => {
-                "Shows Playing Horizon on your Discord profile while Discord runs: menus, single player or multiplayer, the dimension and the time played. Never a world's name or a server's address."
+                "Shows Playing Horizon on Discord: menus and single or multiplayer worlds, with dimension and game mode. Android initializes Discord only while in a world. Never a world's name or server address."
             }
             Item::AgentControl => {
                 "Your own AI agent can play this game through horizon-ctl or an MCP client, on this computer only."
