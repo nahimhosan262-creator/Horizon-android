@@ -15989,9 +15989,6 @@ impl Game<'_> {
         }
     }
     fn update_world(&mut self) {
-        if let Err(e) = self.poll_remote() {
-            log::warn!("Horizon: {e}");
-        }
         self.prepare_lod();
         if self.lod.is_some() {
             for &((x, _, z), _, _) in &self.world.light_edits {
@@ -18354,6 +18351,11 @@ impl Game<'_> {
             self.error = Some(error);
             event_loop.exit();
             return;
+        }
+        // Process network events from the event loop, not from world rendering.
+        // Resource-pack prompts must not wait for a slow terrain/render frame.
+        if let Err(error) = self.poll_remote() {
+            log::warn!("Horizon: {error}");
         }
         self.tick_server_packs();
         self.poll_control(event_loop);
