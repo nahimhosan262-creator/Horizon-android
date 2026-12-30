@@ -3,7 +3,7 @@ run-name: Android dev · ${{ github.sha }}
 
 on:
   push:
-    branches: [android]
+    branches: [android, discord-rich-presence-beta]
     paths:
       - 'crates/**'
       - 'Cargo.toml'
