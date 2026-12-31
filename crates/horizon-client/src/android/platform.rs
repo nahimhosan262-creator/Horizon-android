@@ -254,9 +254,15 @@ pub fn update_minecraft_download(title: &str, detail: &str, progress: i32, max: 
     });
 }
 
-pub fn stop_minecraft_download() {
+pub fn finish_minecraft_download(success: bool, detail: &str) {
     with_context(|env, activity| {
-        env.call_method(activity, "stopMinecraftDownloadService", "()V", &[])?;
+        let detail = JObject::from(env.new_string(detail)?);
+        env.call_method(
+            activity,
+            "finishMinecraftDownloadNotification",
+            "(ZLjava/lang/String;)V",
+            &[JValue::Bool(success as u8), JValue::Object(&detail)],
+        )?;
         Ok(())
     });
 }
