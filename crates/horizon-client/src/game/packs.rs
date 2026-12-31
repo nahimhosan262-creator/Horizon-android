@@ -416,8 +416,18 @@ pub(super) fn stage_pack(
     let root = startup_root(vanilla_root, selected, server)?;
     let root = super::mods::content_root(&root, mods_enabled, dev_mods);
     progress.set(1);
-    // The world's models and sprites and the GUI atlas read the same root and nothing of
-    // each other: about a second each, side by side.
+    // On Android, avoid building the large world assets and GUI atlas at the
+    // same time. Their temporary CPU-side texture/model allocations overlap
+    // and can exceed the memory budget of low-RAM phones during server-pack
+    // reloads. Desktop builds retain the parallel path.
+    #[cfg(target_os = "android")]
+    let (render, atlas, panorama) = {
+        let render = assets.reload(&root);
+        let atlas = HudAtlas::build_over(&root, vanilla_root).map_err(|e| e.to_string());
+        let panorama = horizon_client::gfx::panorama::Faces::load(&root);
+        (render, Ok(atlas), Ok(panorama))
+    };
+    #[cfg(not(target_os = "android"))]
     let (render, atlas, panorama) = std::thread::scope(|s| {
         let atlas =
             s.spawn(|| HudAtlas::build_over(&root, vanilla_root).map_err(|e| e.to_string()));
