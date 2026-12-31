@@ -868,7 +868,10 @@ impl ApplicationHandler for Launcher {
         }
         if let Some(result) = self.worker.as_ref().and_then(|w| w.try_recv().ok()) {
             self.worker = None;
-            crate::platform::stop_minecraft_download();
+            crate::platform::finish_minecraft_download(
+                result.is_ok(),
+                if result.is_ok() { "Minecraft is ready to play." } else { "Open Horizon to retry the download." },
+            );
             if let Err(error) = result {
                 let message = error.to_string();
                 if message.contains("Dns Failed") || message.contains("lookup address") {
