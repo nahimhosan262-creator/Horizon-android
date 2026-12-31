@@ -19936,24 +19936,31 @@ fn load_world_rest(
 /// CPU mip chains for the block sprites and world border.
 fn prepare_renderer_textures(pack: &PackResources) -> horizon_client::gfx::PreparedTextures {
     let assets = &pack.render;
-    horizon_client::gfx::PreparedTextures::new(
+    let prepared = horizon_client::gfx::PreparedTextures::new(
         &assets.pixels,
         assets.sprite_size,
         assets.texture_layers,
         &assets.sprite_mips,
         (&pack.forcefield.2, pack.forcefield.0),
-    )
+    );
+
     // Android low-memory devices keep the colour sprite atlas, which contains
     // vanilla and custom item textures, but skip optional LabPBR maps. These
     // two full-size GPU arrays duplicate substantial pack data and are not
     // required to render ordinary/custom item colours.
     #[cfg(not(target_os = "android"))]
-    .with_pbr(
-        &assets.pbr_normals,
-        &assets.pbr_specular,
-        assets.pbr_size,
-        assets.texture_layers,
-    )
+    {
+        prepared.with_pbr(
+            &assets.pbr_normals,
+            &assets.pbr_specular,
+            assets.pbr_size,
+            assets.texture_layers,
+        )
+    }
+    #[cfg(target_os = "android")]
+    {
+        prepared
+    }
 }
 
 /// Game API selection stays separate from the installer's recovery UI.
