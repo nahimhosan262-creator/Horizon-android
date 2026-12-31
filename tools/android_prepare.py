@@ -59,8 +59,25 @@ def download_game(version, directory):
     versions = directory / 'versions' / version
     manifest_path = ROOT / '.local/minecraft' / version / 'manifest.json'
     if not manifest_path.is_file():
-        raise FileNotFoundError(f"Pinned Minecraft manifest missing: {manifest_path}")
+        # CI starts with a clean checkout, so resolve the exact pinned version JSON
+        # from Mojang's public version index and verify it before caching.
+        index = fetch_json(MANIFEST)
+        entry = next((item for item in index['versions'] if item.get('id') == version), None)
+        if entry is None:
+            raise FileNotFoundError(f"Mojang version index does not contain pinned Minecraft {version}")
+        with urllib.request.urlopen(entry['url'], timeout=120) as response:
+            payload = response.read()
+        checksum = hashlib.sha1(payload).hexdigest()
+        accepted = {pins['manifest_sha1'], *pins.get('accepted_manifest_sha1', [])}
+        if checksum not in accepted or entry.get('sha1') != checksum:
+            raise ValueError(f"Mojang {version} manifest is not an accepted pinned version JSON: {checksum}")
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_bytes(payload)
     manifest = json.loads(manifest_path.read_text())
+    checksum = hashlib.sha1(manifest_path.read_bytes()).hexdigest()
+    accepted = {pins['manifest_sha1'], *pins.get('accepted_manifest_sha1', [])}
+    if checksum not in accepted:
+        raise ValueError(f"Pinned Minecraft manifest has an unaccepted SHA-1: {checksum}")
     manifest_path = versions / f'{version}.json'
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest))
