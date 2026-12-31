@@ -68,16 +68,21 @@ def download_game(version, directory):
         with urllib.request.urlopen(entry['url'], timeout=120) as response:
             payload = response.read()
         checksum = hashlib.sha1(payload).hexdigest()
-        accepted = {pins['manifest_sha1'], *pins.get('accepted_manifest_sha1', [])}
-        if checksum not in accepted or entry.get('sha1') != checksum:
-            raise ValueError(f"Mojang {version} manifest is not an accepted pinned version JSON: {checksum}")
+        if entry.get('sha1') != checksum:
+            raise ValueError(f"Mojang {version} manifest index checksum mismatch: {checksum}")
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_bytes(payload)
     manifest = json.loads(manifest_path.read_text())
-    checksum = hashlib.sha1(manifest_path.read_bytes()).hexdigest()
-    accepted = {pins['manifest_sha1'], *pins.get('accepted_manifest_sha1', [])}
-    if checksum not in accepted:
-        raise ValueError(f"Pinned Minecraft manifest has an unaccepted SHA-1: {checksum}")
+    # Mojang may republish the version JSON (for example, changing the asset
+    # index). Pin the actual game jars and Java level, not the mutable JSON hash.
+    if manifest.get('id') != version:
+        raise ValueError(f"Mojang manifest identifies {manifest.get('id')!r}, expected {version}")
+    for side in ('client', 'server'):
+        actual = manifest.get('downloads', {}).get(side, {}).get('sha1')
+        if actual != pins[f'{side}_sha1']:
+            raise ValueError(f"Mojang {version} {side} jar differs from the engine pin")
+    if manifest.get('javaVersion', {}).get('majorVersion') != pins['java_major']:
+        raise ValueError("Mojang manifest Java version does not match lock file")
     manifest_path = versions / f'{version}.json'
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest))
