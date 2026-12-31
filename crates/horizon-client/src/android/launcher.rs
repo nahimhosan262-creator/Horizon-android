@@ -652,6 +652,7 @@ impl Launcher {
             let cancelled = self.install_cancelled.clone();
             let (sender, receiver) = mpsc::channel();
             self.worker = Some(receiver);
+            crate::platform::start_minecraft_download();
             std::thread::spawn(move || {
                 let result =
                     horizon_client::official_install::install_with_progress(&home, |update| {
@@ -850,8 +851,24 @@ impl ApplicationHandler for Launcher {
             crate::display::set_scale(crate::display::RenderScale::default());
             self.fail(error);
         }
+        if self.worker.is_some() {
+            let progress = *self.install.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let (value, max, indeterminate) = if progress.stage == horizon_client::official_install::InstallStage::Download && progress.total > 0 {
+                ((progress.done.saturating_mul(10_000) / progress.total).min(10_000) as i32, 10_000, false)
+            } else {
+                (0, 0, true)
+            };
+            crate::platform::update_minecraft_download(
+                "Downloading Minecraft",
+                progress.stage.label(),
+                value,
+                max,
+                indeterminate,
+            );
+        }
         if let Some(result) = self.worker.as_ref().and_then(|w| w.try_recv().ok()) {
             self.worker = None;
+            crate::platform::stop_minecraft_download();
             if let Err(error) = result {
                 let message = error.to_string();
                 if message.contains("Dns Failed") || message.contains("lookup address") {
