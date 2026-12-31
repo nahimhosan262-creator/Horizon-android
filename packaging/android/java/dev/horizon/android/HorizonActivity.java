@@ -22,6 +22,10 @@ public final class HorizonActivity extends android.app.NativeActivity {
         MinecraftDownloadService.update(this, title, detail, progress, max, indeterminate);
     }
 
+    public void finishMinecraftDownloadNotification(boolean success, String detail) {
+        MinecraftDownloadService.finish(this, success, detail);
+    }
+
     public void stopMinecraftDownloadService() {
         stopService(new android.content.Intent(this, MinecraftDownloadService.class));
     }
