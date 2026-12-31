@@ -220,6 +220,47 @@ pub(crate) fn with_context<R>(
         }
     })
 }
+/// Keep the official Minecraft installer alive while the Activity is backgrounded.
+pub fn start_minecraft_download() {
+    with_context(|env, activity| {
+        env.call_method(activity, "startMinecraftDownloadService", "()V", &[])?;
+        Ok(())
+    });
+}
+
+pub fn update_minecraft_download(title: &str, detail: &str, progress: i32, max: i32, indeterminate: bool) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LAST_UPDATE: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default().as_millis() as u64;
+    let previous = LAST_UPDATE.load(Ordering::Relaxed);
+    if now.saturating_sub(previous) < 900
+        || LAST_UPDATE.compare_exchange(previous, now, Ordering::Relaxed, Ordering::Relaxed).is_err()
+    {
+        return;
+    }
+    with_context(|env, activity| {
+        let title = JObject::from(env.new_string(title)?);
+        let detail = JObject::from(env.new_string(detail)?);
+        env.call_method(
+            activity,
+            "updateMinecraftDownloadNotification",
+            "(Ljava/lang/String;Ljava/lang/String;IIZ)V",
+            &[JValue::Object(&title), JValue::Object(&detail),
+              JValue::Int(progress), JValue::Int(max), JValue::Bool(indeterminate as u8)],
+        )?;
+        Ok(())
+    });
+}
+
+pub fn stop_minecraft_download() {
+    with_context(|env, activity| {
+        env.call_method(activity, "stopMinecraftDownloadService", "()V", &[])?;
+        Ok(())
+    });
+}
+
 pub fn clipboard_get() -> Option<String> {
     with_context(|env, activity| {
         let name = JObject::from(env.new_string("clipboard")?);
