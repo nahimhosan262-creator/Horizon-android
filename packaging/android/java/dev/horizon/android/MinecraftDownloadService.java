@@ -28,6 +28,23 @@ public final class MinecraftDownloadService extends android.app.Service {
         manager.notify(NOTIFICATION_ID, notification);
     }
 
+    static void finish(android.content.Context context, boolean success, String detail) {
+        android.app.NotificationManager manager =
+            context.getSystemService(android.app.NotificationManager.class);
+        String title = success ? "Minecraft download complete" : "Minecraft download failed";
+        android.app.Notification.Builder builder = android.os.Build.VERSION.SDK_INT >= 26
+            ? new android.app.Notification.Builder(context, CHANNEL_ID)
+            : new android.app.Notification.Builder(context);
+        builder.setSmallIcon(success ? android.R.drawable.stat_sys_download_done
+                                     : android.R.drawable.stat_notify_error)
+            .setContentTitle(title)
+            .setContentText(detail)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true);
+        manager.notify(NOTIFICATION_ID, builder.build());
+        context.stopService(new android.content.Intent(context, MinecraftDownloadService.class));
+    }
+
     private static android.app.Notification build(String title, String detail,
                                                    int progress, int max, boolean indeterminate) {
         return build(instance, title, detail, progress, max, indeterminate);
