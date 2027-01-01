@@ -4,7 +4,10 @@
 use std::{
     ffi::{CString, c_char, c_int, c_void},
     os::unix::ffi::OsStringExt,
+    sync::atomic::{AtomicBool, Ordering},
 };
+
+static FIRST_FRAME_NOTIFIED: AtomicBool = AtomicBool::new(false);
 
 const RTLD_NOW: c_int = 2;
 
@@ -49,4 +52,14 @@ pub unsafe fn on_create(activity: *mut c_void, saved: *mut c_void, saved_size: u
     }
 
     unsafe { ANativeActivity_onCreate(activity, saved, saved_size) };
+}
+
+
+/// Notify Android after the renderer successfully presents its first frame.
+pub fn first_frame_shown() {
+    if FIRST_FRAME_NOTIFIED.swap(true, Ordering::Relaxed) { return; }
+    let _ = crate::platform::with_context(|env, activity| {
+        env.call_method(activity, "firstFrame", "()V", &[])?;
+        Ok(())
+    });
 }
