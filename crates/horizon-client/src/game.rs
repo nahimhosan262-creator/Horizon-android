@@ -15486,6 +15486,10 @@ impl Game<'_> {
         *self.glowing_vertices.get_mut() = glowing;
         *self.shadow_only_vertices.get_mut() = shadow_only;
         self.see_through_vertices = see_through;
+        #[cfg(target_os = "android")]
+        if result.is_ok() {
+            crate::android::first_frame_shown();
+        }
         result
     }
     /// The frame shows the title's panorama, not a level: the title screen, or a
