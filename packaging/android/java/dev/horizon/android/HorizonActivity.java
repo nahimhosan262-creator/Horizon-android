@@ -2,7 +2,6 @@ package dev.horizon.android;
 
 /** SAF result callback only. The native activity, UI and file operations stay Rust. */
 public final class HorizonActivity extends android.app.NativeActivity {
-    static { System.loadLibrary("horizon_android"); }
     private native void nativeDocumentResult(int request, int result, String uri);
 
 
@@ -28,6 +27,46 @@ public final class HorizonActivity extends android.app.NativeActivity {
 
     public void stopMinecraftDownloadService() {
         stopService(new android.content.Intent(this, MinecraftDownloadService.class));
+    }
+
+    private boolean gameLoaded = false;
+    private java.io.File nativeLibrary;
+
+    private void loadGame() {
+        if (gameLoaded) return;
+        gameLoaded = true;
+        java.io.File selected = NativeMods.chosen(this, versionName());
+        if (selected != null) {
+            try {
+                android.system.Os.setenv("HORIZON_GAME_LIBRARY", selected.getPath(), true);
+                System.load(selected.getPath());
+                nativeLibrary = selected;
+                return;
+            } catch (Throwable error) {
+                NativeMods.failed(this, error.getClass().getSimpleName());
+            }
+        }
+        try { android.system.Os.unsetenv("HORIZON_GAME_LIBRARY"); }
+        catch (android.system.ErrnoException ignored) {}
+        System.loadLibrary("horizon_android");
+    }
+
+    private String versionName() {
+        try {
+            String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
+    @Override protected void onCreate(android.os.Bundle state) {
+        loadGame();
+        super.onCreate(state);
+    }
+
+    public void firstFrame() {
+        NativeMods.started(this);
     }
 
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
