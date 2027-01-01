@@ -1,4 +1,4 @@
-//! Android's native entry point. The simulation and renderer are shared with desktop.
+/// Android's native entry point. The simulation and renderer are shared with desktop.
 
 #[allow(dead_code, clippy::collapsible_match)]
 // Shared vanilla match structure and desktop harnesses.
