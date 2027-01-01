@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-native-mod-\${{ github.ref }}
+  group: android-native-mod-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,9 +27,9 @@ jobs:
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_DEV_DEBUG: '0'
-      CARGO_TARGET_DIR: \${{ github.workspace }}/.local/native-android-target
-      MOD_PATH: \${{ inputs.mod_path }}
-      TRUST_NATIVE_CODE: \${{ inputs.trust_native_code }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.local/native-android-target
+      MOD_PATH: ${{ inputs.mod_path }}
+      TRUST_NATIVE_CODE: ${{ inputs.trust_native_code }}
     steps:
       - name: Require explicit native-code trust
         run: |
@@ -39,7 +39,7 @@ jobs:
           }
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.ref }}
+          ref: ${{ github.ref }}
           persist-credentials: false
       - name: Check mod path
         run: |
@@ -91,7 +91,7 @@ jobs:
           echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
       - name: Fetch the exact Horizon source pinned by the mod
         env:
-          HORIZON_REVISION: \${{ steps.bundle.outputs.horizon }}
+          HORIZON_REVISION: ${{ steps.bundle.outputs.horizon }}
         run: |
           git init .local/native-source
           git -C .local/native-source remote add origin https://github.com/horizon-rust/horizon.git
@@ -104,7 +104,7 @@ jobs:
           test -f .local/native-source/crates/horizon-client/src/android_main.rs
       - name: Install the mod-pinned horizon-mixins tool
         env:
-          MIXINS_REVISION: \${{ steps.bundle.outputs.mixins }}
+          MIXINS_REVISION: ${{ steps.bundle.outputs.mixins }}
         run: |
           cd .local/native-source
           cargo install --locked --git https://github.com/horizon-rust/horizon-mixins \
@@ -112,7 +112,7 @@ jobs:
       - name: Stage and apply native mod
         run: |
           python3 tools/android_native_mod_build.py stage \
-            "\${{ steps.bundle.outputs.bundle }}" \
+            "${{ steps.bundle.outputs.bundle }}" \
             .local/native-source .local/native-mods
           .local/native-tools/bin/horizon-mixins apply \
             --workspace .local/native-source \
@@ -148,7 +148,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: horizon-android-native-\${{ steps.bundle.outputs.id }}
+          name: horizon-android-native-${{ steps.bundle.outputs.id }}
           path: |
             .local/android/apk/arm64-v8a/horizon-android.apk
             .local/native-mod/build-report.json
@@ -156,10 +156,10 @@ jobs:
           retention-days: 14
       - name: Summary
         env:
-          MOD_ID: \${{ steps.bundle.outputs.id }}
-          MOD_VERSION: \${{ steps.bundle.outputs.version }}
-          HORIZON_REVISION: \${{ steps.bundle.outputs.horizon }}
-          MIXINS_REVISION: \${{ steps.bundle.outputs.mixins }}
+          MOD_ID: ${{ steps.bundle.outputs.id }}
+          MOD_VERSION: ${{ steps.bundle.outputs.version }}
+          HORIZON_REVISION: ${{ steps.bundle.outputs.horizon }}
+          MIXINS_REVISION: ${{ steps.bundle.outputs.mixins }}
         run: |
           {
             echo "### Native-mod APK build"
