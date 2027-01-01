@@ -92,6 +92,14 @@ def convert(source: str, output: str) -> dict:
             lines.append(f"priority = {int(item['priority'])}")
         if "cancellable" in item:
             lines.append(f"cancellable = {str(bool(item['cancellable'])).lower()}")
+        if "selector" in item:
+            lines.append(f"selector = {q(item['selector'])}")
+        if "ordinal" in item:
+            lines.append(f"ordinal = {int(item['ordinal'])}")
+        if "require" in item:
+            lines.append(f"require = {int(item['require'])}")
+        if "result" in item:
+            lines.append(f"result = {q(item['result'])}")
         lines.append("bindings = [" + ", ".join(
             "{ name = " + q(b["name"]) + ", ty = " + q(b["ty"]) + ", value = " + q(b["value"]) + " }"
             for b in item["bindings"]
