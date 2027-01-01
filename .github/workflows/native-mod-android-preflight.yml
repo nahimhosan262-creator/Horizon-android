@@ -1,0 +1,24 @@
+name: Native Mod Android Preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      mod_path:
+        description: "Repository path to a .hmod archive"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+        with:
+          ref: native-mod-android-test
+      - name: Validate native mod manifest
+        run: |
+          python3 scripts/native-mod-preflight.py "${{ inputs.mod_path }}"
