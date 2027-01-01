@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mod_path:
-        description: "Repository path to a .hmod archive"
+        description: "Repository path to a .hmod archive already committed to this branch"
         required: true
         type: string
 
@@ -19,6 +19,34 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: native-mod-android-test
-      - name: Validate native mod manifest
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate unified native manifest
+        run: python3 scripts/native-mod-preflight.py "${{ inputs.mod_path }}"
+      - name: Convert .hmod to .hnmod
         run: |
-          python3 scripts/native-mod-preflight.py "${{ inputs.mod_path }}"
+          python3 scripts/hmod-to-hnmod.py "${{ inputs.mod_path }}" trailgrid-converted.hnmod
+      - name: Inspect converted bundle
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          p = "trailgrid-converted.hnmod"
+          with zipfile.ZipFile(p) as z:
+              names = z.namelist()
+              manifest = json.loads(z.read("horizon-native.json"))
+              assert f"mixins/{manifest['id']}/horizon-mixin.toml" in names
+              assert any(n.startswith(f"mixins/{manifest['id']}/") and n.endswith(".rs") for n in names)
+              print(json.dumps({"id": manifest["id"], "version": manifest["version"],
+                                "files": len(names), "horizon": manifest["horizon"],
+                                "mixins": manifest["mixins"]}, indent=2))
+          PY
+      - name: Upload converted native bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-native-mod
+          path: trailgrid-converted.hnmod
+          if-no-files-found: error
+          retention-days: 7
