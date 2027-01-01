@@ -96,6 +96,7 @@ def engine_data(public=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--abi', choices=TARGETS, default='arm64-v8a')
+    parser.add_argument('--cargo-workspace', type=Path, default=ROOT, help='Rust workspace to compile (e.g. an isolated horizon-mixins stage); APK packaging remains in this checkout.')
     parser.add_argument('--sdk', type=Path, default=os.environ.get('ANDROID_HOME') or Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Android/Sdk')
     parser.add_argument('--java-home', type=Path, default=os.environ.get('JAVA_HOME') or 'C:/Program Files/Android/Android Studio/jbr')
     parser.add_argument('--ndk-version', help='Select an installed NDK version explicitly (CI reproducibility)')
@@ -112,6 +113,13 @@ def main():
     parser.add_argument('--clippy', action='store_true', help='Run Android Clippy with warnings denied')
     parser.add_argument('--bootstrap', type=Path, help=argparse.SUPPRESS)  # Old scripts: no longer used.
     args = parser.parse_args()
+    cargo_workspace = args.cargo_workspace.resolve()
+    if not (cargo_workspace / 'Cargo.toml').is_file():
+        parser.error(f'Cargo workspace has no Cargo.toml: {cargo_workspace}')
+    android_manifest = cargo_workspace / 'crates/horizon-android/Cargo.toml'
+    android_entry = cargo_workspace / 'crates/horizon-client/src/android_main.rs'
+    if not android_manifest.is_file() or not android_entry.is_file():
+        parser.error('Cargo workspace must preserve crates/horizon-android and crates/horizon-client/src/android_main.rs')
     if args.dev_build is not None:
         if not args.public or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,63}', args.dev_build):
             parser.error('--dev-build requires --public and a short alphanumeric/dot/dash label')
@@ -178,11 +186,11 @@ def main():
             command = ['cargo', 'clippy' if args.clippy else 'check', *selection, '--target', target, *host_features]
             if args.clippy:
                 command += ['--no-deps', '--', '-D', 'warnings']
-            run(command, cwd=ROOT, env=environment)
+            run(command, cwd=cargo_workspace, env=environment)
         return
     if not args.skip_rust:
         for selection, host_features in manifests:
-            run(['cargo', 'build', *selection, '--target', target, '--profile', args.profile, *host_features], cwd=ROOT, env=environment)
+            run(['cargo', 'build', *selection, '--target', target, '--profile', args.profile, *host_features], cwd=cargo_workspace, env=environment)
     if args.rust_only:
         return
     output = ROOT / '.local/android/apk' / args.abi
