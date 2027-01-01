@@ -1,0 +1,172 @@
+name: Android native mod build
+
+on:
+  workflow_dispatch:
+    inputs:
+      mod_path:
+        description: Repository path to a committed .hnmod or unified native .hmod archive
+        required: true
+        type: string
+      trust_native_code:
+        description: I reviewed this mod's source and explicitly trust it
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-mod-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_TARGET_DIR: \${{ github.workspace }}/.local/native-android-target
+      MOD_PATH: \${{ inputs.mod_path }}
+      TRUST_NATIVE_CODE: \${{ inputs.trust_native_code }}
+    steps:
+      - name: Require explicit native-code trust
+        run: |
+          test "$TRUST_NATIVE_CODE" = "true" || {
+            echo "::error::Native mods are arbitrary native code. Review the source and explicitly confirm trust before building."
+            exit 1
+          }
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.ref }}
+          persist-credentials: false
+      - name: Check mod path
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path(os.environ["MOD_PATH"])
+          if p.is_absolute() or ".." in p.parts or not p.is_file():
+              raise SystemExit("mod_path must name a committed file inside this checkout")
+          if p.suffix.lower() not in (".hmod", ".hnmod"):
+              raise SystemExit("mod_path must end in .hmod or .hnmod")
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" \
+            'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
+      - name: Validate and normalize native bundle
+        id: bundle
+        run: |
+          mkdir -p .local/native-mod
+          case "$MOD_PATH" in
+            *.hmod)
+              python3 scripts/native-mod-preflight.py "$MOD_PATH"
+              python3 scripts/hmod-to-hnmod.py "$MOD_PATH" .local/native-mod/mod.hnmod
+              bundle=.local/native-mod/mod.hnmod
+              ;;
+            *.hnmod)
+              bundle="$MOD_PATH"
+              ;;
+          esac
+          python3 tools/android_native_mod_build.py inspect "$bundle" > .local/native-mod/info.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d=json.load(open(".local/native-mod/info.json"))
+          for key in ("id","version","horizon","mixins"):
+              print(f"{key}={d[key]}")
+          PY
+          echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
+      - name: Fetch the exact Horizon source pinned by the mod
+        env:
+          HORIZON_REVISION: \${{ steps.bundle.outputs.horizon }}
+        run: |
+          git init .local/native-source
+          git -C .local/native-source remote add origin https://github.com/horizon-rust/horizon.git
+          git -C .local/native-source fetch --depth=1 origin "$HORIZON_REVISION"
+          git -C .local/native-source checkout --detach FETCH_HEAD
+          actual=$(git -C .local/native-source rev-parse HEAD)
+          test "$actual" = "$HORIZON_REVISION"
+          printf '%s\n' "$actual" > .local/native-source/.horizon-revision
+          test -f .local/native-source/crates/horizon-android/Cargo.toml
+          test -f .local/native-source/crates/horizon-client/src/android_main.rs
+      - name: Install the mod-pinned horizon-mixins tool
+        env:
+          MIXINS_REVISION: \${{ steps.bundle.outputs.mixins }}
+        run: |
+          cd .local/native-source
+          cargo install --locked --git https://github.com/horizon-rust/horizon-mixins \
+            --rev "$MIXINS_REVISION" --root "$GITHUB_WORKSPACE/.local/native-tools" horizon-mixins-cli
+      - name: Stage and apply native mod
+        run: |
+          python3 tools/android_native_mod_build.py stage \
+            "\${{ steps.bundle.outputs.bundle }}" \
+            .local/native-source .local/native-mods
+          .local/native-tools/bin/horizon-mixins apply \
+            --workspace .local/native-source \
+            --mods .local/native-mods \
+            --out .local/native-stage
+      - name: Prepare Android engine inputs
+        run: python3 tools/android_prepare.py --java-home "$JAVA_HOME"
+      - name: Install Rust Android target
+        run: |
+          cd .local/native-stage
+          toolchain=$(rustup show active-toolchain | awk '{print $1}')
+          rustup target add aarch64-linux-android --toolchain "$toolchain"
+      - name: Build the modded Android APK
+        run: |
+          python3 tools/android_build.py \
+            --cargo-workspace .local/native-stage \
+            --abi arm64-v8a \
+            --sdk "$ANDROID_HOME" \
+            --java-home "$JAVA_HOME" \
+            --gradle "$(command -v gradle)" \
+            --ndk-version 28.2.13676358 \
+            --build-tools-version 35.0.0 \
+            --profile fast
+      - name: Write build report
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          info=json.loads(Path(".local/native-mod/info.json").read_text())
+          info.update({"artifact":"horizon-android.apk","abi":"arm64-v8a",
+                       "source":"horizon-rust/horizon","build_type":"debug"})
+          Path(".local/native-mod/build-report.json").write_text(json.dumps(info,indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horizon-android-native-\${{ steps.bundle.outputs.id }}
+          path: |
+            .local/android/apk/arm64-v8a/horizon-android.apk
+            .local/native-mod/build-report.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Summary
+        env:
+          MOD_ID: \${{ steps.bundle.outputs.id }}
+          MOD_VERSION: \${{ steps.bundle.outputs.version }}
+          HORIZON_REVISION: \${{ steps.bundle.outputs.horizon }}
+          MIXINS_REVISION: \${{ steps.bundle.outputs.mixins }}
+        run: |
+          {
+            echo "### Native-mod APK build"
+            echo
+            echo "Mod: $MOD_ID@$MOD_VERSION"
+            echo "Horizon: $HORIZON_REVISION"
+            echo "horizon-mixins: $MIXINS_REVISION"
+            echo
+            echo "The APK is a separate development build containing the compiled native mod."
+          } >> "$GITHUB_STEP_SUMMARY"
